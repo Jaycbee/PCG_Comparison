@@ -1,29 +1,59 @@
 import math
+from datetime import time
 
 import networkx as nx
-import osmnx as ox
 import matplotlib.pyplot as plt
 import requests
 import json
+import numpy as np
+from scipy.optimize import curve_fit
+
+
+def sine_model(x, a, b, c):
+    return a * x + b * x**2 + c  # a * np.sin(b * x) + d
 
 
 # calculate weight by performing sinusoidal fitting
-def weight(points):
+# points are array of inclusive nodes in an edge
+def weight(points, u, v):
+    if len(points) == 0:
+        return 1
+
+    data = np.array([u] + points + [v],
+                    dtype=[('x', int), ('y', int)])
+    data.sort(order="x")
+
+    x = data['x']
+    y = data['y']
+
+    print(f'x : {x}')
+    print(f'y : {y}')
+
+    param, _ = curve_fit(sine_model, x, y)
+   # print(np.linalg.cond(var))
+    plt.plot(x , y,  label='data')
+    plt.plot(x, sine_model(x, param[0], param[1], param[2]), '--', color='blue', label="optimized data")
+
+
+    plt.xlabel('x')
+    plt.ylabel('y')
+    plt.legend()
+    plt.show()
+
     return 1
 
-# Perturbs all graphs in a list -> list of perturbed graphs
-def generate_perturbation(graph=None):
-    return nx.Graph()
-
-def generate_random():
-    return nx.Graph()
 
 # Get real graphs from geocoded data -> Corresponding list with graphs
 def get_osm_graph(place=None):
-    G = ox.graph_from_place("Piedmont, California, USA", network_type="drive")
-    fig, ax = ox.plot_graph(G)
-
+    G = nx.read_graphml("data/Greenmound.graphml")
+    print(G.number_of_edges())
+    nx.draw(G)
+    plt.savefig("filenamef.png")
+    # osmnx.basic_stats(G)
+    # osmnx.plot_graph(G)
+    # os.system("wsl osmium")
     return G
+
 
 # Retrieve n graphs from PCG server -> list with graphs
 def get_pcg_graph(segments=4000):
@@ -31,7 +61,9 @@ def get_pcg_graph(segments=4000):
     G = nx.Graph()
 
     # get edge list from PCG server
-    response = requests.get('http://127.0.0.1:8080/compute',  {"SEGMENT_COUNT_LIMIT": segments})
+    response = requests.get('http://127.0.0.1:8080/compute', {
+        "SEGMENT_COUNT_LIMIT": segments
+    })
     edge_list = json.loads(response.content)
 
     # add edges into graph
@@ -70,71 +102,20 @@ def get_pcg_graph(segments=4000):
     nx.set_edge_attributes(G, 1, 'weight')
 
     for x in nx.get_edge_attributes(G, 'segments'):
-        edge = G[x[0]][x[1]]
-        edge['weight'] \
-            = weight(edge['segments'])
+        start, end = x[0], x[1]
+        edge_att = G[start][end]
+        edge_att['weight'] \
+            = weight(edge_att['segments'], start, end)
 
     return G
 
 
-# attempt to replace a graph with g
-# if success it also adds kicked off element to bottom of queue
-def replace(search, g):
-    return
-
-
-# return a random subset of real environments
-def random_environments(n):
-    return [] * n
-
 def run(n):
-
-    r = random_environments(n)
-
-    A = [] * n
-    B = [] * n
-    C = [] * n
-
-    # populate lists with generated and real network graphs
-    for i in range(n):
-
-        # retrieve/generate graphs
-        real = get_osm_graph(r[i])
-        procedural = get_pcg_graph()
-
-        perturbation = generate_perturbation(real)
-        random = generate_random()
-
-        # add bestMatch attribute
-        procedural.graph.update({'bestMatch': 0})
-        random.graph.update({'bestMatch': 0})
-        perturbation.graph.update({'bestMatch': 0})
-
-        # add to our list
-        A[i] = procedural
-        B[i] = random
-        C[i] = perturbation
-
-        real.graph.update({'location': r[i]})
-        r[i] = real
-
-    # optimize A, B, and C
-    # [i][PortraitD]
-
-    while len(r) > 0:
-        graph = r.pop()
-
-        replace(A, graph)
-        replace(B, graph)
-        replace(C, graph)
-
-    # gather data/statistics on sample population
-
+    G = get_pcg_graph()
+    # nx.draw_networkx_edges(G, pos=G.edges)
+    plt.savefig("pcg_network.png")
     return
-
 
 
 if __name__ == '__main__':
     run(1)
-
-
