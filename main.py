@@ -111,10 +111,14 @@ def get_pcg_graph(segments=4000):
 
 
 def run(n):
-    G = get_pcg_graph()
-    # nx.draw_networkx_edges(G, pos=G.edges)
-    plt.savefig("pcg_network.png")
-    return
+   G = get_pcg_graph()
+   nx.draw_networkx_edges(G, pos=G.edges)
+   plt.savefig("pcg_network.png")
+
+
+
+
+   return
 
 
 if __name__ == '__main__':
