@@ -1,19 +1,26 @@
 import math
-from datetime import time
-
 import networkx as nx
 import matplotlib.pyplot as plt
 import requests
 import json
 import numpy as np
-from scipy.optimize import curve_fit
 
 
-def sine_model(x, a, b, c):
+def overlap_coeff(a, b):
+    return
+
+# interpolate data as needed
+def normalize(array, target):
+    return
+
+# remove trends in data
+def stationize(x, a, b, c):
     return a * x + b * x**2 + c  # a * np.sin(b * x) + d
 
+def ApEn(array):
+    return 0
 
-# calculate weight by performing sinusoidal fitting
+# calculate weight by applying approximate entropy
 # points are array of inclusive nodes in an edge
 def weight(points, u, v):
     if len(points) == 0:
@@ -28,12 +35,7 @@ def weight(points, u, v):
 
     print(f'x : {x}')
     print(f'y : {y}')
-
-    param, _ = curve_fit(sine_model, x, y)
-   # print(np.linalg.cond(var))
     plt.plot(x , y,  label='data')
-    plt.plot(x, sine_model(x, param[0], param[1], param[2]), '--', color='blue', label="optimized data")
-
 
     plt.xlabel('x')
     plt.ylabel('y')
@@ -110,15 +112,35 @@ def get_pcg_graph(segments=4000):
     return G
 
 
-def run(n):
+def test1(n):
+   # QOverlap vs. #Generations
+   # uses threshold
+
    G = get_pcg_graph()
    nx.draw_networkx_edges(G, pos=G.edges)
    plt.savefig("pcg_network.png")
-
-
-
-
    return
+
+def test2(n):
+    #Frequency of Network type
+    G = get_pcg_graph()
+    nx.draw_networkx_edges(G, pos=G.edges)
+    plt.savefig("pcg_network.png")
+    return
+
+
+def test3(n):
+    # Total entropy vs. Network size
+    # Each generation increase size by 1
+    G = get_pcg_graph()
+    nx.draw_networkx_edges(G, pos=G.edges)
+    plt.savefig("pcg_network.png")
+    return
+
+
+def run(pool):
+    # 25 real vs. n generated networks
+    return
 
 
 if __name__ == '__main__':
