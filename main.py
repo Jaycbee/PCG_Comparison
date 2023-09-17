@@ -1,51 +1,95 @@
 import math
+import sys
+
+import EntropyHub
 import networkx as nx
 import matplotlib.pyplot as plt
 import requests
 import json
 import numpy as np
+import scipy
 
 
+EPLISON = sys.float_info.epsilon
 def overlap_coeff(a, b):
     return
 
 # interpolate data as needed
-def normalize(array, target):
-    return
+
+
+def normalize(x_data, y_data):
+    data = []
+
+    for i in range(1, len(x_data)):
+        data.append(math.fabs(y_data[i]-y_data[i-1]/
+                    (x_data[i]-x_data[i-1] + EPLISON)))
+
+    print(data)
+    return [data[0]] + data
 
 # remove trends in data
-def stationize(x, a, b, c):
-    return a * x + b * x**2 + c  # a * np.sin(b * x) + d
+
+
+def pad(data, n):
+    new = []
+    blocks = int(n/len(data))
+
+    for x in data:
+        for _ in range(0, blocks):
+            new.append(x)
+
+    return [0] * (n-len(new)) + new
+
 
 def ApEn(array):
+    EntropyHub.ApEn()
     return 0
 
-# calculate weight by applying approximate entropy
-# points are array of inclusive nodes in an edge
-def weight(points, u, v):
-    if len(points) == 0:
-        return 1
 
+# calculate weight by applying approximate entropy
+
+# 1. take first difference
+# 2. pad values by interpolation so that time delay is 1
+# 3. use ApEn (m = 2, r = ?)
+
+def weight(points, u, v):
+    SIZE = 300
+    # order and label data
     data = np.array([u] + points + [v],
                     dtype=[('x', int), ('y', int)])
     data.sort(order="x")
 
-    x = data['x']
-    y = data['y']
+    x_data = data['x']
+    y_data = data['y']
 
-    print(f'x : {x}')
-    print(f'y : {y}')
-    plt.plot(x , y,  label='data')
-
+    print(y_data)
+    plt.plot(x_data, y_data, label='original')
     plt.xlabel('x')
     plt.ylabel('y')
     plt.legend()
     plt.show()
 
-    return 1
+    y_data = pad(scipy.signal.detrend(
+        normalize(x_data,y_data)
+    ), SIZE)
+    x_data = np.linspace(1, SIZE, SIZE)
+
+
+    print(EntropyHub.ApEn(y_data)[0][-1])
+    #print(f'x : {x_data}')
+    #print(f'y : {y_data}')
+
+    plt.plot(x_data, y_data, label='no trend')
+    plt.xlabel('x')
+    plt.ylabel('y')
+    plt.legend()
+    plt.show()
+
+    return EntropyHub.ApEn(y_data)[0][-1]
 
 
 # Get real graphs from geocoded data -> Corresponding list with graphs
+
 def get_osm_graph(place=None):
     G = nx.read_graphml("data/Greenmound.graphml")
     print(G.number_of_edges())
@@ -58,6 +102,7 @@ def get_osm_graph(place=None):
 
 
 # Retrieve n graphs from PCG server -> list with graphs
+
 def get_pcg_graph(segments=4000):
     # create undirected graph
     G = nx.Graph()
@@ -80,34 +125,36 @@ def get_pcg_graph(segments=4000):
             G.add_edge(u, v)
 
     # merge degree 2 edges
-    nx.set_edge_attributes(G, [], 'segments')
+    # add removed points to list of included points
+    nx.set_edge_attributes(G, [], 'included')
     queue = list(G)
 
     while len(queue) > 0:
-        n = queue.pop()
+        curr_node = queue.pop()
 
-        if G.degree(n) == 2:
-            left = list(G.edges(n))[0][1]
-            right = list(G.edges(n))[1][1]
+        if G.degree(curr_node) == 2:
+            left_node = list(G.edges(curr_node))[0][1]
+            right_node = list(G.edges(curr_node))[1][1]
 
-            al = G[n][left]['segments']
-            ar = G[n][right]['segments']
+            al = G[curr_node][left_node]['included']
+            ar = G[curr_node][right_node]['included']
 
-            G.add_edge(left, right, segments=al + ar + [n])
-            G.remove_node(n)
+            G.add_edge(left_node, right_node, included=(al + ar + [curr_node]))
+            G.remove_node(curr_node)
 
             # add as candidates into queue
-            queue.append(left)
-            queue.append(right)
+            queue.append(left_node)
+            queue.append(right_node)
 
-    # weight network based on sinusoidal fitting
-    nx.set_edge_attributes(G, 1, 'weight')
+    # weight network based on approximate entropy
+    nx.set_edge_attributes(G, 0, 'weight')
 
-    for x in nx.get_edge_attributes(G, 'segments'):
-        start, end = x[0], x[1]
+    for edge in nx.get_edge_attributes(G, 'included'):
+        start, end = edge[0], edge[1]
         edge_att = G[start][end]
+
         edge_att['weight'] \
-            = weight(edge_att['segments'], start, end)
+            = weight(edge_att['included'], start, end)
 
     return G
 
@@ -140,6 +187,7 @@ def test3(n):
 
 def run(pool):
     # 25 real vs. n generated networks
+    test1(5)
     return
 
 
