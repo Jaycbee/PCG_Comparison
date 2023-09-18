@@ -1,6 +1,5 @@
 import math
 import sys
-
 import EntropyHub
 import networkx as nx
 import matplotlib.pyplot as plt
@@ -11,7 +10,7 @@ import scipy
 import osmnx as ox
 from protrait_divergence import divergence
 
-
+# Constants
 EPSILON = sys.float_info.epsilon
 N_OBSERVATIONS = 20
 
@@ -55,7 +54,7 @@ def pad(data, n):
 
 # 1. normalize data
 # 2. pad values by interpolation so that time delay is 1
-# 3. detrend data by removing linear fit
+# 3. de-trend data by removing linear fit
 # 4. use ApEn (m = 2, r = ?) to weight
 
 def weight(points):
@@ -76,16 +75,13 @@ def weight(points):
 # Retrieve real graph from OSM and weight
 
 def get_osm_graph(place="Piedmont, California, USA"):
-    # get the street network, with retain_all=True to retain all the disconnected islands' networks
-    G = nx.Graph(ox.graph_from_place(place, network_type="drive", retain_all=True))
-    nx.set_edge_attributes(G, 0, 'weight')
+    G = nx.Graph(
+        ox.graph_from_place(place, network_type="drive", retain_all=True)
+    )
 
-    for u, v, attrs in G.edges(data=True):
+    for *_, attrs in G.edges(data=True):
         if 'geometry' in attrs:
-
-            G[u][v]['weight'] = weight(
-                list(attrs['geometry'].coords)
-            )
+            attrs['weight'] = weight(list(attrs['geometry'].coords))
 
     return G
 
@@ -136,12 +132,7 @@ def get_pcg_graph(segments=2000):
             queue.append(right_node)
 
     # weight network based on approximate entropy
-    nx.set_edge_attributes(G, 0, 'weight')
-
-    for edge in nx.get_edge_attributes(G, 'included'):
-        start, end = edge[0], edge[1]
-        edge_att = G[start][end]
-
+    for start, end, edge_att in G.edges(data=True):
         edge_att['weight'] \
             = weight([start] + edge_att['included'] + [end])
 
@@ -181,16 +172,11 @@ def test2(n):
 
     print(divergence.portrait_divergence(G1, G2))
     print(divergence.portrait_divergence(random, G2))
-
-    G = ox.graph_from_place("Piedmont, California, USA", network_type="drive")
-    fig, ax = ox.plot_graph(G)
-
-    # plt.savefig("pcg_network.png")
     return
 
 
 # Total entropy vs. Network size
-# Each generation increase size by 1
+# Each generation increases size by 1
 def test3(n):
     ox.config(use_cache=True, log_console=True)
 
@@ -202,9 +188,7 @@ def test3(n):
 
 # 25 real vs. n generated networks
 def run(pool):
-    #test1(5)
-
-
+    test1(2)
     return
 
 
