@@ -233,6 +233,13 @@ def portrait_divergence_weighted(G, H, bins=None, binedges=None):
     return portrait_divergence(BG, BH)
 
 
+class divergence:
+
+    @staticmethod
+    def portrait_divergence(G, H):
+        return  portrait_divergence(G, H)
+
+
 class CustomFormatter(argparse.ArgumentDefaultsHelpFormatter, argparse.RawDescriptionHelpFormatter):
     pass
 
