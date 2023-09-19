@@ -18,12 +18,15 @@ SIM_THRESHOLD = .6
 
 
 def overlap_coeff(ft, a, b):
-    matches = 0
+    matches, total = 0, 0
 
     for v in ft:
-        if v > 0: matches += 1
+        total += v
+        if v > 0:
+            matches += 1
 
-    return 1 - ((3 * matches) / (2 * a + b))
+    offset = total - a
+    return 1 - ((3 * matches) / (2 * a + b - offset))
 
 
 def average_weight(G):
@@ -97,7 +100,7 @@ def get_osm_graph(place, dist=1000):
 
 # Retrieve procedural graph from PCG server and weight
 
-def get_pcg_graph(segments=2000):
+def get_pcg_graph(segments=1500):
     # create undirected graph
     print(segments)
     G = nx.Graph()
@@ -151,13 +154,13 @@ def get_pcg_graph(segments=2000):
 
 # QOverlap vs. #Generations
 # uses threshold
-def test1(pool, n, trials):
+def test1(pool, n):
     y_data = []
 
-    for _ in range(trials):
+    for i in range(len(pool) + n):
         y_data.append(
             overlap_coeff(
-               test2(pool, n), len(pool), n
+               test2(pool, i), len(pool), i
             )
         )
 
@@ -213,17 +216,31 @@ def get_pool(places):
 
 # 25 real vs. n generated networks
 def run(places):
-
-    # Graph 3
-    #plt.plot(*test3(60))
-    #plt.xlabel("#Segments")
-    #plt.ylabel("Average Entropy")
-    #plt.show()
-
-
     pool = get_pool(places)
-    print(test1(pool,6, 1))
 
+    # Test 3
+    plt.plot(*test3(60))
+    plt.xlabel("#Segments")
+    plt.ylabel("Average Entropy")
+    plt.show()
+    plt.close()
+
+    # Test 2
+    plt.bar(places, test2(pool, len(pool)), width=0.4)
+
+    plt.xlabel("Places")
+    plt.ylabel("Frequency")
+    plt.title("Frequency of Generated Network")
+    plt.show()
+    plt.close()
+
+    # Test 1
+    plt.plot(test1(pool, 5))
+
+    plt.xlabel("#Generations")
+    plt.ylabel("QOverlap")
+    plt.show()
+    plt.close()
 
     return
 
@@ -231,7 +248,14 @@ def run(places):
 if __name__ == '__main__':
 
     run([
-        "Tucson, AZ, USA",
-        "Albuquerque, NM, USA",
-        "New Orleans, LA, USA"
+        "Tucson, AZ",
+        "Albuquerque, NM",
+        "New Orleans, LA",
+        "Portland, OR",
+        "Omaha, NE",
+        "El paso, TX",
+        "Fresno, CA",
+        "Wichita, KS",
+        "Las Vegas, NV",
+        "Tulsa, OK"
     ])
