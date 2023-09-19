@@ -14,21 +14,16 @@ from protrait_divergence import *
 # Constants
 EPSILON = sys.float_info.epsilon
 N_OBSERVATIONS = 20
-SIM_THRESHOLD = .5
+SIM_THRESHOLD = .6
 
 
-def overlap_coeff(f, a, b):
+def overlap_coeff(ft, a, b):
     matches = 0
-    a_length, b_length = len(a), len(b)
-    bins = [0] * a_length
 
-    for i in range(a_length):
-        for j in range(b_length):
-            if portrait_divergence(a[i], b[j]) <= SIM_THRESHOLD:
-                matches += 1
-                break
+    for v in ft:
+        if v > 0: matches += 1
 
-    return 1 - ((3 * matches) / (2 * a_length + matches))
+    return 1 - ((3 * matches) / (2 * a + b))
 
 
 def average_weight(G):
@@ -160,12 +155,12 @@ def test1(pool, n, trials):
     y_data = []
 
     for _ in range(trials):
-        generated = []
-        # generate pcg pool
-        for i in range(n):
-            generated.append(get_pcg_graph())
-        y_data.append(overlap_coeff(pool, generated))
-    test2(pool,n)
+        y_data.append(
+            overlap_coeff(
+               test2(pool, n), len(pool), n
+            )
+        )
+
     return y_data
 
 
@@ -176,8 +171,7 @@ def test2(pool, n):
     frequency_t = [0] * len(pool)
 
     for _ in range(n):
-        highest = 0
-        winner_index = -1
+        highest, winner_index = 0, -1
         generated = get_pcg_graph()
 
         for i, rg in enumerate(pool):
@@ -218,7 +212,7 @@ def get_pool(places):
     return pool
 
 # 25 real vs. n generated networks
-def run(pool):
+def run(places):
 
     # Graph 3
     #plt.plot(*test3(60))
@@ -227,12 +221,17 @@ def run(pool):
     #plt.show()
 
 
-    pool = get_pool(["Tucson, AZ, USA", "Albuquerque, NM, USA", "New Orleans, LA, USA"])
+    pool = get_pool(places)
+    print(test1(pool,6, 1))
 
-    print(test1(pool, 10, 1))
-    #print(test2(pool, 10))
+
     return
-# 4 6 0
+
 
 if __name__ == '__main__':
-    run(1)
+
+    run([
+        "Tucson, AZ, USA",
+        "Albuquerque, NM, USA",
+        "New Orleans, LA, USA"
+    ])
