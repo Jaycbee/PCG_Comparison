@@ -13,6 +13,7 @@ import numpy as np
 import networkx as nx
 from scipy.stats import entropy
 
+__all__ = ["portrait_divergence", "portrait_cpp", "portrait_divergence_weighted"]
 
 def portrait_cpp(graph, fname=None, keepfile=False):
     """Compute and generate portrait of graph using compiled B_matrix
@@ -232,12 +233,6 @@ def portrait_divergence_weighted(G, H, bins=None, binedges=None):
 
     return portrait_divergence(BG, BH)
 
-
-class divergence:
-
-    @staticmethod
-    def portrait_divergence(G, H):
-        return  portrait_divergence(G, H)
 
 
 class CustomFormatter(argparse.ArgumentDefaultsHelpFormatter, argparse.RawDescriptionHelpFormatter):

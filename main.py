@@ -1,22 +1,34 @@
 import math
 import sys
-import EntropyHub
 import networkx as nx
+import numpy as np
+import EntropyHub
 import matplotlib.pyplot as plt
 import requests
 import json
-import numpy as np
 import scipy
 import osmnx as ox
-from protrait_divergence import divergence
+from osmnx import geocode
+from protrait_divergence import *
 
 # Constants
 EPSILON = sys.float_info.epsilon
 N_OBSERVATIONS = 20
+SIM_THRESHOLD = .5
 
 
-def overlap_coeff(a, b, c):
-    return 1 - (3 * c)/(2 * len(a) + len(b))
+def overlap_coeff(f, a, b):
+    matches = 0
+    a_length, b_length = len(a), len(b)
+    bins = [0] * a_length
+
+    for i in range(a_length):
+        for j in range(b_length):
+            if portrait_divergence(a[i], b[j]) <= SIM_THRESHOLD:
+                matches += 1
+                break
+
+    return 1 - ((3 * matches) / (2 * a_length + matches))
 
 
 def average_weight(G):
@@ -26,28 +38,28 @@ def average_weight(G):
     for value in weights.values():
         average += value
 
-    return average/len(weights)
+    return average / len(weights)
 
 
 def normalize(x_data, y_data):
     data = []
 
     for i in range(1, len(x_data)):
-        data.append(math.fabs(y_data[i] - y_data[i-1] /
-                              (x_data[i] - x_data[i-1] + EPSILON)))
+        data.append(math.fabs(y_data[i] - y_data[i - 1] /
+                              (x_data[i] - x_data[i - 1] + EPSILON)))
 
     return [data[0]] + data
 
 
 def pad(data, n):
     new = []
-    blocks = int(n/len(data))
+    blocks = int(n / len(data))
 
     for x in data:
-        for _ in range(0, blocks):
+        for _ in range(blocks):
             new.append(x)
 
-    return [0] * (n-len(new)) + new
+    return [0] * (n - len(new)) + new
 
 
 # calculate weight by applying approximate entropy
@@ -74,9 +86,11 @@ def weight(points):
 
 # Retrieve real graph from OSM and weight
 
-def get_osm_graph(place="Piedmont, California, USA"):
+def get_osm_graph(place, dist=1000):
+    point = geocode(place)
+
     G = nx.Graph(
-        ox.graph_from_place(place, network_type="drive", retain_all=True)
+        ox.graph_from_point(point, network_type="drive", dist=dist)
     )
 
     for *_, attrs in G.edges(data=True):
@@ -90,6 +104,7 @@ def get_osm_graph(place="Piedmont, California, USA"):
 
 def get_pcg_graph(segments=2000):
     # create undirected graph
+    print(segments)
     G = nx.Graph()
 
     # get edge list from PCG server
@@ -141,56 +156,83 @@ def get_pcg_graph(segments=2000):
 
 # QOverlap vs. #Generations
 # uses threshold
-def test1(n):
+def test1(pool, n, trials):
+    y_data = []
 
-    G1 = get_pcg_graph()
-    G2 = get_pcg_graph()
-
-    print("Graph 1: ", G1, average_weight(G1))
-    print("Graph 2: ", G2, average_weight(G2))
-    print(divergence.portrait_divergence(G1, G2))
-
-    nx.draw_networkx_edges(G1, pos=nx.get_node_attributes(G1,'pos'))
-    plt.savefig("pcg_network1.png")
-    plt.close()
-
-    nx.draw_networkx_edges(G2, pos=nx.get_node_attributes(G2,'pos'))
-    plt.savefig("pcg_network2.png")
-    plt.close()
-
-    return
+    for _ in range(trials):
+        generated = []
+        # generate pcg pool
+        for i in range(n):
+            generated.append(get_pcg_graph())
+        y_data.append(overlap_coeff(pool, generated))
+    test2(pool,n)
+    return y_data
 
 
 # Frequency of Network type
-def test2(n):
+# pool = real networks
+# n = number of pcg networks
+def test2(pool, n):
+    frequency_t = [0] * len(pool)
 
-    G1 = get_pcg_graph()
-    G2 = get_osm_graph()
+    for _ in range(n):
+        highest = 0
+        winner_index = -1
+        generated = get_pcg_graph()
 
-    random = nx.barabasi_albert_graph(1000, 2)
-    print(average_weight(G1), average_weight(G2))
+        for i, rg in enumerate(pool):
+            similarity = portrait_divergence(generated, rg)
 
-    print(divergence.portrait_divergence(G1, G2))
-    print(divergence.portrait_divergence(random, G2))
-    return
+            if (similarity <= SIM_THRESHOLD) and (similarity > highest):
+                highest = similarity
+                winner_index = i
+
+        if winner_index != -1:
+            frequency_t[winner_index] += 1
+
+    return frequency_t
 
 
-# Total entropy vs. Network size
-# Each generation increases size by 1
+# Average entropy vs. Network size
+# Each generation increases size by 1 starting at 100
 def test3(n):
-    ox.config(use_cache=True, log_console=True)
+    segment_count = []
+    averages = []
 
-    G = get_pcg_graph()
-    nx.draw_networkx_edges(G, pos=G.edges)
-    plt.savefig("pcg_network.png")
-    return
+    for i in range(1, n):
+        x = 125 + 100 * i
+        G = get_pcg_graph(x)
 
+        segment_count.append(x)
+        averages.append(average_weight(G))
+
+    return segment_count, averages
+
+
+def get_pool(places):
+    pool = []
+
+    for place in places:
+        pool.append(get_osm_graph(place))
+
+    return pool
 
 # 25 real vs. n generated networks
 def run(pool):
-    test1(2)
-    return
 
+    # Graph 3
+    #plt.plot(*test3(60))
+    #plt.xlabel("#Segments")
+    #plt.ylabel("Average Entropy")
+    #plt.show()
+
+
+    pool = get_pool(["Tucson, AZ, USA", "Albuquerque, NM, USA", "New Orleans, LA, USA"])
+
+    print(test1(pool, 10, 1))
+    #print(test2(pool, 10))
+    return
+# 4 6 0
 
 if __name__ == '__main__':
     run(1)
